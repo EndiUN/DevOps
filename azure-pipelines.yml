@@ -1,0 +1,54 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  buildConfiguration: Release
+  # Folder that contains MyBlazorApp.sln, infra/ and scripts/ in the repo.
+  # Use '.' if these files are at the repo root.
+  rootDir: fmfi-devops-starter
+
+steps:
+  - task: UseDotNet@2
+    displayName: Install .NET SDK
+    inputs:
+      packageType: sdk
+      version: 8.0.x
+
+  - script: dotnet restore $(rootDir)/MyBlazorApp.sln
+    displayName: dotnet restore
+
+  - script: dotnet build $(rootDir)/MyBlazorApp.sln --configuration $(buildConfiguration) --no-restore
+    displayName: dotnet build
+
+  - script: dotnet test $(rootDir)/MyBlazorApp.sln --configuration $(buildConfiguration) --no-build
+    displayName: dotnet test
+
+  - script: >
+      dotnet publish $(rootDir)/MyBlazorApp.csproj
+      --configuration $(buildConfiguration)
+      --no-restore
+      --output $(Build.ArtifactStagingDirectory)/app
+    displayName: dotnet publish (MyBlazorApp only)
+
+  - task: PublishPipelineArtifact@1
+    displayName: Publish artifact app
+    inputs:
+      targetPath: $(Build.ArtifactStagingDirectory)/app
+      artifact: app
+
+  - task: PublishPipelineArtifact@1
+    displayName: Publish artifact infra
+    inputs:
+      targetPath: $(rootDir)/infra
+      artifact: infra
+
+  - task: PublishPipelineArtifact@1
+    displayName: Publish artifact scripts
+    inputs:
+      targetPath: $(rootDir)/scripts
+      artifact: scripts
