@@ -4,6 +4,40 @@ using Xunit;
 
 namespace MyBlazorApp.Tests.BusinessLogic;
 
+public class TransactionTests
+{
+    [Fact]
+    public void NewUser_ShouldHave_EmptyTransactionList()
+    {
+        var user = new User { Name = "Test" };
+
+        user.Transactions.Should().NotBeNull();
+        user.Transactions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Transaction_WithNegativeAmount_ShouldBe_Expense()
+    {
+        var transaction = new Transaction { Amount = -75m };
+
+        var isExpense = transaction.Amount < 0;
+
+        isExpense.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(100, true)]
+    [InlineData(0, false)]
+    [InlineData(-50, false)]
+    public void Transaction_IsIncome_OnlyWhenAmountPositive(decimal amount, bool expected)
+    {
+        var transaction = new Transaction { Amount = amount };
+
+        (transaction.Amount > 0).Should().Be(expected);
+    }
+}
+
+
 /// <summary>
 /// Tests for business logic scenarios involving users and their transactions
 /// </summary>
