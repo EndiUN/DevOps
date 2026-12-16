@@ -10,4 +10,5 @@ param tags = {
   course: 'fmfi-devops'
   managedBy: 'bicep'
   environment: 'dev'
+  owner: 'Vladyslav Rusavskyi'
 }

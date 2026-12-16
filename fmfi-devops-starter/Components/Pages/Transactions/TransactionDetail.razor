@@ -1,5 +1,6 @@
 @using Microsoft.EntityFrameworkCore
 @using MyBlazorApp.DatabaseModel
+@using MyBlazorApp.Services
 
 @rendermode InteractiveServer
 
@@ -27,6 +28,8 @@
 }
 else
 {
+
+    
     <div class="row">
         <div class="col-md-8">
             <div class="card">
@@ -47,9 +50,9 @@ else
                             <span class="badge bg-info fs-6">@Transaction.TransactionType?.Name</span>
                         </dd>
 
-                        <dt class="col-sm-3">Amount:</dt>
                         <dd class="col-sm-9">
-                            <span class="fs-4 fw-bold text-success">@Transaction.Amount.ToString("C")</span>
+                            <span class="fs-4 fw-bold @(Transaction.Amount < 0 ? "text-danger" : "text-success")">@Transaction.Amount.ToString("C")</span>
+                            <span class="badge ms-2 @(Transaction.Amount < 0 ? "bg-danger" : "bg-success")">@TransactionSummary.Kind(Transaction)</span>
                         </dd>
 
                         <dt class="col-sm-3">Issue Date:</dt>
