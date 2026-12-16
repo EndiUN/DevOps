@@ -8,47 +8,83 @@ pool:
 
 variables:
   buildConfiguration: Release
-  # Folder that contains MyBlazorApp.sln, infra/ and scripts/ in the repo.
-  # Use '.' if these files are at the repo root.
   rootDir: fmfi-devops-starter
 
-steps:
-  - task: UseDotNet@2
-    displayName: Install .NET SDK
-    inputs:
-      packageType: sdk
-      version: 10.0.x
+stages:
+  - stage: build
+    displayName: build
+    jobs:
+      - job: build
+        displayName: Build and test
+        steps:
+          - task: UseDotNet@2
+            displayName: Install .NET SDK
+            inputs:
+              packageType: sdk
+              version: 10.0.x
 
-  - script: dotnet restore $(rootDir)/MyBlazorApp.sln
-    displayName: dotnet restore
+          - script: dotnet restore $(rootDir)/MyBlazorApp.sln
+            displayName: dotnet restore
 
-  - script: dotnet build $(rootDir)/MyBlazorApp.sln --configuration $(buildConfiguration) --no-restore
-    displayName: dotnet build
+          - script: dotnet build $(rootDir)/MyBlazorApp.sln --configuration $(buildConfiguration) --no-restore
+            displayName: dotnet build
 
-  - script: dotnet test $(rootDir)/MyBlazorApp.sln --configuration $(buildConfiguration) --no-build
-    displayName: dotnet test
+          - script: dotnet test $(rootDir)/MyBlazorApp.sln --configuration $(buildConfiguration) --no-build
+            displayName: dotnet test
 
-  - script: >
-      dotnet publish $(rootDir)/MyBlazorApp.csproj
-      --configuration $(buildConfiguration)
-      --no-restore
-      --output $(Build.ArtifactStagingDirectory)/app
-    displayName: dotnet publish (MyBlazorApp only)
+          - script: >
+              dotnet publish $(rootDir)/MyBlazorApp.csproj
+              --configuration $(buildConfiguration)
+              --no-restore
+              --output $(Build.ArtifactStagingDirectory)/app
+            displayName: dotnet publish (MyBlazorApp only)
 
-  - task: PublishPipelineArtifact@1
-    displayName: Publish artifact app
-    inputs:
-      targetPath: $(Build.ArtifactStagingDirectory)/app
-      artifact: app
+          - task: PublishPipelineArtifact@1
+            displayName: Publish artifact app
+            inputs:
+              targetPath: $(Build.ArtifactStagingDirectory)/app
+              artifact: app
 
-  - task: PublishPipelineArtifact@1
-    displayName: Publish artifact infra
-    inputs:
-      targetPath: $(rootDir)/infra
-      artifact: infra
+          - task: PublishPipelineArtifact@1
+            displayName: Publish artifact infra
+            inputs:
+              targetPath: $(rootDir)/infra
+              artifact: infra
 
-  - task: PublishPipelineArtifact@1
-    displayName: Publish artifact scripts
-    inputs:
-      targetPath: $(rootDir)/scripts
-      artifact: scripts
+          - task: PublishPipelineArtifact@1
+            displayName: Publish artifact scripts
+            inputs:
+              targetPath: $(rootDir)/scripts
+              artifact: scripts
+
+  - stage: deploy_dev
+    displayName: deploy-dev
+    dependsOn: build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    variables:
+      - group: fmfi-devops-secrets
+    jobs:
+      - deployment: deploy
+        displayName: Deploy to dev
+        environment: dev
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureCLI@2
+                  displayName: Deploy infrastructure (Bicep)
+                  inputs:
+                    azureSubscription: azure-subscription-wif
+                    scriptType: pscore
+                    scriptLocation: scriptPath
+                    scriptPath: $(Pipeline.Workspace)/scripts/Deploy-Infra.ps1
+                    arguments: -ParametersFile $(Pipeline.Workspace)/infra/main.dev.bicepparam
+
+                - task: AzureWebApp@1
+                  displayName: Deploy web app
+                  inputs:
+                    azureSubscription: azure-subscription-wif
+                    appType: webAppLinux
+                    appName: $(webAppName)
+                    package: $(Pipeline.Workspace)/app
+                    appSettings: -ConnectionStrings__Whiyes5o "$(DbConnectionString)"
